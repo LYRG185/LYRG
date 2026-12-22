@@ -1,0 +1,6 @@
+{
+  "name": "Veranda Desk",
+  "description": "Admin booking reservation console with color-coded room status board and scrollable food inventory sidebar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

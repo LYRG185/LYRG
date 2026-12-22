@@ -1,0 +1,599 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'lutherreign.gaquing@evsu.edu.ph';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedEmail()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isHeadAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedEmail()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isOwner(uid) {
+      return isVerifiedEmail() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateString(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidOptionalDateString(val) {
+      return val is string
+        && val.size() <= 10
+        && val.matches('^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // --- Entity Validation Blueprints (synchronized verbatim with firebase-blueprint.json) ---
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'addedBy', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.role in ['admin', 'staff']
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 && data.addedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+          'roomNumber', 'name', 'floor', 'roomType', 'ratePerNight', 'capacity',
+          'status', 'activeBookingId', 'currentGuestName', 'checkInDate',
+          'checkOutDate', 'maintenanceNote', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'roomNumber', 'name', 'floor', 'roomType', 'ratePerNight', 'capacity',
+          'status', 'activeBookingId', 'currentGuestName', 'checkInDate',
+          'checkOutDate', 'maintenanceNote', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.roomNumber is string && data.roomNumber.size() >= 1 && data.roomNumber.size() <= 16 && data.roomNumber.matches('^[A-Za-z0-9\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.floor is int && data.floor >= 1 && data.floor <= 50
+        && data.roomType in ['Standard', 'Standard Plus', 'Deluxe Room', 'Family Room']
+        && data.ratePerNight is number && data.ratePerNight >= 0 && data.ratePerNight <= 1000000
+        && data.capacity is int && data.capacity >= 1 && data.capacity <= 20
+        && data.status in ['available', 'booked', 'maintenance']
+        && data.activeBookingId is string && data.activeBookingId.size() <= 128 && data.activeBookingId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.currentGuestName is string && data.currentGuestName.size() <= 100
+        && isValidOptionalDateString(data.checkInDate)
+        && isValidOptionalDateString(data.checkOutDate)
+        && data.maintenanceNote is string && data.maintenanceNote.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'roomId', 'roomNumber', 'guestName', 'guestContact', 'checkInDate',
+          'checkOutDate', 'nights', 'guestCount', 'ratePerNight', 'roomTotal',
+          'foodTotal', 'notes', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId', 'roomNumber', 'guestName', 'guestContact', 'checkInDate',
+          'checkOutDate', 'nights', 'guestCount', 'ratePerNight', 'roomTotal',
+          'foodTotal', 'seniorPwdDiscount', 'discountAmount', 'notes', 'status',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 128 && data.roomId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.roomNumber is string && data.roomNumber.size() >= 1 && data.roomNumber.size() <= 16 && data.roomNumber.matches('^[A-Za-z0-9\\-]+$')
+        && data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 100
+        && data.guestContact is string && data.guestContact.size() <= 100
+        && isValidDateString(data.checkInDate)
+        && isValidDateString(data.checkOutDate)
+        && data.nights is int && data.nights >= 1 && data.nights <= 365
+        && data.guestCount is int && data.guestCount >= 1 && data.guestCount <= 20
+        && data.ratePerNight is number && data.ratePerNight >= 0 && data.ratePerNight <= 1000000
+        && data.roomTotal is number && data.roomTotal >= 0 && data.roomTotal <= 100000000
+        && data.foodTotal is number && data.foodTotal >= 0 && data.foodTotal <= 10000000
+        && (!('seniorPwdDiscount' in data) || data.seniorPwdDiscount is bool)
+        && (!('discountAmount' in data) || (data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 100000000))
+        && data.notes is string && data.notes.size() <= 500
+        && data.status in ['pending', 'active', 'checked_out', 'cancelled']
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidBookingDiscount(data) {
+      return (
+        ('seniorPwdDiscount' in data && data.seniorPwdDiscount == true)
+          ? (
+              'discountAmount' in data
+              && math.abs(data.discountAmount - (data.ratePerNight * data.nights * 0.2)) < 0.02
+              && math.abs(data.roomTotal - (data.ratePerNight * data.nights * 0.8)) < 0.02
+            )
+          : (
+              (!('discountAmount' in data) || data.discountAmount == 0)
+              && math.abs(data.roomTotal - (data.ratePerNight * data.nights)) < 0.02
+            )
+      );
+    }
+
+    function isValidFoodItem(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'unit', 'sku', 'price', 'stock',
+          'lowStockThreshold', 'imageUrl', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name', 'category', 'unit', 'sku', 'price', 'stock',
+          'lowStockThreshold', 'imageUrl', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category in ['Snacks', 'Drinks']
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 24 && data.sku.matches('^[A-Za-z0-9\\-_]+$')
+        && data.price is number && data.price >= 0 && data.price <= 100000
+        && data.stock is int && data.stock >= 0 && data.stock <= 100000
+        && data.lowStockThreshold is int && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 10000
+        && data.imageUrl is string && data.imageUrl.size() <= 300 && data.imageUrl.matches('^$|^/src/assets/images/[A-Za-z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFoodOrder(data) {
+      return data.keys().hasAll([
+          'foodItemId', 'foodItemName', 'quantity', 'unitPrice', 'totalAmount',
+          'chargeType', 'roomId', 'roomNumber', 'bookingId', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'foodItemId', 'foodItemName', 'quantity', 'unitPrice', 'totalAmount',
+          'chargeType', 'roomId', 'roomNumber', 'bookingId', 'createdBy', 'createdAt'
+        ])
+        && data.foodItemId is string && data.foodItemId.size() >= 1 && data.foodItemId.size() <= 128 && data.foodItemId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.foodItemName is string && data.foodItemName.size() >= 1 && data.foodItemName.size() <= 80
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 500
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 50000000
+        && data.chargeType in ['room', 'counter']
+        && data.roomId is string && data.roomId.size() <= 128 && data.roomId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.roomNumber is string && data.roomNumber.size() <= 16 && data.roomNumber.matches('^[A-Za-z0-9\\-]*$')
+        && data.bookingId is string && data.bookingId.size() <= 128 && data.bookingId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBootstrapMeta(data) {
+      return data.keys().hasAll(['seededBy', 'seededAt'])
+        && data.keys().hasOnly(['seededBy', 'seededAt'])
+        && data.seededBy is string && data.seededBy.size() >= 1 && data.seededBy.size() <= 128 && data.seededBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.seededAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'actorUid', 'actorEmail', 'actorName', 'actorRole',
+          'eventType', 'entityType', 'entityId', 'entityLabel',
+          'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid', 'actorEmail', 'actorName', 'actorRole',
+          'eventType', 'entityType', 'entityId', 'entityLabel',
+          'summary', 'createdAt'
+        ])
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 && data.actorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100
+        && data.actorRole in ['head_admin', 'staff']
+        && data.eventType in ['login', 'logout', 'create', 'update', 'delete', 'status_change', 'discount', 'sale', 'sync', 'setup']
+        && data.entityType in ['auth', 'room', 'booking', 'foodItem', 'foodOrder', 'sheets', 'duty', 'system']
+        && data.entityId is string && data.entityId.size() <= 128 && data.entityId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.entityLabel is string && data.entityLabel.size() <= 120
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 320
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSheetsSyncConfig(data) {
+      return data.keys().hasAll([
+          'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl',
+          'autoSync', 'lastSyncedBy', 'lastSyncSummary',
+          'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'spreadsheetId', 'spreadsheetTitle', 'spreadsheetUrl',
+          'autoSync', 'lastSyncedBy', 'lastSyncSummary',
+          'lastSyncedAt', 'pendingSync', 'pendingSyncNote', 'pendingSyncAt',
+          'updatedAt', 'updatedBy'
+        ])
+        && data.spreadsheetId is string && data.spreadsheetId.size() >= 1 && data.spreadsheetId.size() <= 128 && data.spreadsheetId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.spreadsheetTitle is string && data.spreadsheetTitle.size() >= 1 && data.spreadsheetTitle.size() <= 160
+        && data.spreadsheetUrl is string && data.spreadsheetUrl.size() >= 1 && data.spreadsheetUrl.size() <= 300
+        && data.spreadsheetUrl.matches('^https://docs\\.google\\.com/spreadsheets/.*')
+        && data.autoSync is bool
+        && data.lastSyncedBy is string && data.lastSyncedBy.size() <= 160
+        && data.lastSyncSummary is string && data.lastSyncSummary.size() <= 240
+        && (!('lastSyncedAt' in data) || data.lastSyncedAt is timestamp)
+        && (!('pendingSync' in data) || data.pendingSync is bool)
+        && (!('pendingSyncNote' in data) || (data.pendingSyncNote is string && data.pendingSyncNote.size() <= 160))
+        && (!('pendingSyncAt' in data) || data.pendingSyncAt is timestamp)
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDutyShift(data) {
+      return data.keys().hasAll([
+          'date',
+          'dayFrontDeskName', 'dayFrontDeskHours', 'dayFrontDeskStatus', 'dayFrontDeskNote',
+          'nightFrontDeskName', 'nightFrontDeskHours', 'nightFrontDeskStatus', 'nightFrontDeskNote',
+          'utilityName', 'utilityStatus', 'utilityNote',
+          'createdAt', 'updatedAt', 'updatedBy', 'updatedByName'
+        ])
+        && data.keys().hasOnly([
+          'date',
+          'dayFrontDeskName', 'dayFrontDeskHours', 'dayFrontDeskStatus', 'dayFrontDeskNote',
+          'nightFrontDeskName', 'nightFrontDeskHours', 'nightFrontDeskStatus', 'nightFrontDeskNote',
+          'utilityName', 'utilityStatus', 'utilityNote',
+          'createdAt', 'updatedAt', 'updatedBy', 'updatedByName'
+        ])
+        && isValidDateString(data.date)
+        && data.dayFrontDeskName is string && data.dayFrontDeskName.size() <= 100
+        && data.dayFrontDeskHours is string && data.dayFrontDeskHours.size() <= 40
+        && data.dayFrontDeskStatus in ['scheduled', 'on_duty', 'completed', 'absent', 'off']
+        && data.dayFrontDeskNote is string && data.dayFrontDeskNote.size() <= 240
+        && data.nightFrontDeskName is string && data.nightFrontDeskName.size() <= 100
+        && data.nightFrontDeskHours is string && data.nightFrontDeskHours.size() <= 40
+        && data.nightFrontDeskStatus in ['scheduled', 'on_duty', 'completed', 'absent', 'off']
+        && data.nightFrontDeskNote is string && data.nightFrontDeskNote.size() <= 240
+        && data.utilityName is string && data.utilityName.size() <= 100
+        && data.utilityStatus in ['scheduled', 'on_duty', 'completed', 'absent', 'off']
+        && data.utilityNote is string && data.utilityNote.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedByName is string && data.updatedByName.size() <= 100;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Authorized Admins / Staff Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isSignedIn()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == adminId
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isHeadAdmin();
+      allow update: if isSignedIn()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().addedBy == existing().addedBy
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email'])
+        && isHeadAdmin();
+      allow delete: if isSignedIn() && isValidId(adminId) && isHeadAdmin();
+    }
+
+    // 2. Rooms Collection (Green = available, Red = booked, Orange = maintenance)
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId) && isAdmin();
+      allow list: if isAdmin() && resource.data.status in ['available', 'booked', 'maintenance'];
+      allow create: if isSignedIn()
+        && isValidId(roomId)
+        && isValidRoom(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && isHeadAdmin();
+      allow update: if isSignedIn()
+        && isValidId(roomId)
+        && isValidRoom(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && isAdmin()
+        && (
+          // Action: Book room (must not currently be under maintenance; ratePerNight locked)
+          (incoming().status == 'booked'
+            && existing().status != 'maintenance'
+            && incoming().activeBookingId.size() > 0
+            && incoming().ratePerNight == existing().ratePerNight
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'activeBookingId', 'currentGuestName', 'checkInDate',
+              'checkOutDate', 'maintenanceNote', 'updatedAt', 'updatedBy'
+            ])) ||
+          // Action: Release / check out / cancel room back to available (ratePerNight locked)
+          (incoming().status == 'available'
+            && incoming().ratePerNight == existing().ratePerNight
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'activeBookingId', 'currentGuestName', 'checkInDate',
+              'checkOutDate', 'maintenanceNote', 'updatedAt', 'updatedBy'
+            ])) ||
+          // Action: Mark room under maintenance (ratePerNight locked)
+          (incoming().status == 'maintenance'
+            && incoming().ratePerNight == existing().ratePerNight
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'activeBookingId', 'currentGuestName', 'checkInDate',
+              'checkOutDate', 'maintenanceNote', 'updatedAt', 'updatedBy'
+            ])) ||
+          // Action: Edit room metadata & price (Head Admin only)
+          (isHeadAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'roomNumber', 'name', 'floor', 'roomType', 'ratePerNight',
+            'capacity', 'maintenanceNote', 'updatedAt', 'updatedBy'
+          ]))
+        );
+      allow delete: if isSignedIn()
+        && isValidId(roomId)
+        && isHeadAdmin()
+        && existing().status != 'booked';
+    }
+
+    // 3. Guest Bookings & Folios (PII strictly isolated to admins)
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isAdmin();
+      allow list: if isAdmin() && resource.data.status in ['pending', 'active', 'checked_out', 'cancelled'];
+      allow create: if isSignedIn()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().status in ['pending', 'active']
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/rooms/$(incoming().roomId))
+        && (
+          isHeadAdmin() || (
+            incoming().ratePerNight == getAfter(/databases/$(database)/documents/rooms/$(incoming().roomId)).data.ratePerNight
+            && hasValidBookingDiscount(incoming())
+          )
+        );
+      allow update: if isSignedIn()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().roomId == existing().roomId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          // Action: Approve pending booking -> active
+          (existing().status == 'pending'
+            && incoming().status == 'active'
+            && incoming().ratePerNight == existing().ratePerNight
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+          // Action: Toggle Senior Citizen / PWD 20% discount (ratePerNight locked)
+          (existing().status in ['pending', 'active']
+            && incoming().status == existing().status
+            && incoming().ratePerNight == existing().ratePerNight
+            && hasValidBookingDiscount(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'seniorPwdDiscount', 'discountAmount', 'roomTotal', 'updatedAt'
+            ])) ||
+          // Action: Update stay details (staff cannot change ratePerNight)
+          (existing().status in ['pending', 'active']
+            && incoming().status == existing().status
+            && incoming().ratePerNight == existing().ratePerNight
+            && hasValidBookingDiscount(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestName', 'guestContact', 'checkInDate', 'checkOutDate',
+              'nights', 'guestCount', 'seniorPwdDiscount', 'discountAmount',
+              'roomTotal', 'notes', 'updatedAt'
+            ])) ||
+          // Action: Update stay details including price override (Head Admin only)
+          (isHeadAdmin()
+            && existing().status in ['pending', 'active']
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestName', 'guestContact', 'checkInDate', 'checkOutDate',
+              'nights', 'guestCount', 'ratePerNight', 'seniorPwdDiscount',
+              'discountAmount', 'roomTotal', 'notes', 'updatedAt'
+            ])) ||
+          // Action: Add food charge to active booking folio
+          (existing().status == 'active'
+            && incoming().status == 'active'
+            && incoming().foodTotal >= existing().foodTotal
+            && incoming().diff(existing()).affectedKeys().hasOnly(['foodTotal', 'updatedAt'])) ||
+          // Action: Check out or cancel active/pending booking
+          (existing().status in ['pending', 'active']
+            && incoming().status in ['checked_out', 'cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+          // Admin correction hatch for status transitions
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']))
+        );
+      allow delete: if isSignedIn()
+        && isValidId(bookingId)
+        && isAdmin()
+        && existing().status != 'active';
+    }
+
+    // 4. Food & Beverage Inventory
+    match /foodItems/{itemId} {
+      allow get: if isValidId(itemId) && isAdmin();
+      allow list: if isAdmin() && resource.data.category in ['Snacks', 'Drinks'];
+      allow create: if isSignedIn()
+        && isValidId(itemId)
+        && isValidFoodItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && isHeadAdmin();
+      allow update: if isSignedIn()
+        && isValidId(itemId)
+        && isValidFoodItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && (
+          // Action: Adjust stock count on sales (staff or head admin; price locked)
+          (isAdmin()
+            && incoming().price == existing().price
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt', 'updatedBy'])) ||
+          // Action: Edit full item details & price (Head Admin only)
+          (isHeadAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'unit', 'sku', 'price', 'stock',
+            'lowStockThreshold', 'imageUrl', 'updatedAt', 'updatedBy'
+          ]))
+        );
+      allow delete: if isSignedIn() && isValidId(itemId) && isHeadAdmin();
+    }
+
+    // 5. Food Orders / Sales Ledger (immutable after creation)
+    match /foodOrders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin() && resource.data.chargeType in ['room', 'counter'];
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidFoodOrder(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/foodItems/$(incoming().foodItemId))
+        && (
+          isHeadAdmin() || (
+            incoming().unitPrice == getAfter(/databases/$(database)/documents/foodItems/$(incoming().foodItemId)).data.price
+            && math.abs(incoming().totalAmount - (incoming().unitPrice * incoming().quantity)) < 0.02
+          )
+        )
+        && (
+          incoming().chargeType == 'counter' || (
+            incoming().bookingId.size() > 0
+            && incoming().roomId.size() > 0
+            && existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+            && existsAfter(/databases/$(database)/documents/rooms/$(incoming().roomId))
+          )
+        );
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(orderId) && isAdmin();
+    }
+
+    // 6. One-time Bootstrap Sentinel
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(docId)
+        && isValidBootstrapMeta(incoming())
+        && incoming().seededBy == request.auth.uid
+        && incoming().seededAt == request.time
+        && isAdmin();
+      allow update, delete: if false;
+    }
+
+    // 7. Immutable Audit Logs (Login & CRM Edit History — Head Admin read-only)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isHeadAdmin();
+      allow list: if isHeadAdmin()
+        && resource.data.eventType in [
+          'login', 'logout', 'create', 'update', 'delete',
+          'status_change', 'discount', 'sale', 'sync', 'setup'
+        ];
+      allow create: if isSignedIn()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin()
+        && (incoming().actorRole == 'staff' || isHeadAdmin());
+      allow update, delete: if false;
+    }
+
+    // 8. Integration Settings (Google Sheets Backup Target — Head Admin manages, staff can only flag pendingSync)
+    match /settings/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(docId)
+        && docId == 'sheetsSync'
+        && isValidSheetsSyncConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isHeadAdmin();
+      allow update: if isSignedIn()
+        && isValidId(docId)
+        && docId == 'sheetsSync'
+        && isValidSheetsSyncConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isHeadAdmin() || (
+            isAdmin()
+            && incoming().spreadsheetId == existing().spreadsheetId
+            && incoming().spreadsheetTitle == existing().spreadsheetTitle
+            && incoming().spreadsheetUrl == existing().spreadsheetUrl
+            && incoming().autoSync == existing().autoSync
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'pendingSync', 'pendingSyncNote', 'pendingSyncAt', 'updatedAt', 'updatedBy'
+            ])
+          )
+        );
+      allow delete: if isSignedIn()
+        && isValidId(docId)
+        && docId == 'sheetsSync'
+        && isHeadAdmin();
+    }
+
+    // 9. Daily Staff Duty Roster (Front Desk Daytime 12h, Night Time 12h, Single Utility Staff)
+    match /dutyShifts/{dutyId} {
+      allow get: if isValidId(dutyId) && isAdmin();
+      allow list: if isAdmin() && resource.data.dayFrontDeskStatus in ['scheduled', 'on_duty', 'completed', 'absent', 'off'];
+      allow create: if isSignedIn()
+        && isValidId(dutyId)
+        && isValidDutyShift(incoming())
+        && incoming().date == dutyId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(dutyId)
+        && isValidDutyShift(incoming())
+        && incoming().date == existing().date
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && isAdmin();
+      allow delete: if isSignedIn()
+        && isValidId(dutyId)
+        && isHeadAdmin();
+    }
+  }
+}

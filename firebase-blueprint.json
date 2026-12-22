@@ -1,0 +1,673 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized staff or administrator granted access to the Veranda Desk console.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "staff"]
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "addedBy", "createdAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "A bookable room or suite inside the establishment with visual availability status.",
+      "type": "object",
+      "properties": {
+        "roomNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Za-z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "floor": {
+          "type": "integer"
+        },
+        "roomType": {
+          "type": "string",
+          "enum": ["Standard", "Standard Plus", "Deluxe Room", "Family Room"]
+        },
+        "ratePerNight": {
+          "type": "number"
+        },
+        "capacity": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "booked", "maintenance"]
+        },
+        "activeBookingId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "currentGuestName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "checkInDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "checkOutDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "maintenanceNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": [
+        "roomNumber",
+        "name",
+        "floor",
+        "roomType",
+        "ratePerNight",
+        "capacity",
+        "status",
+        "activeBookingId",
+        "currentGuestName",
+        "checkInDate",
+        "checkOutDate",
+        "maintenanceNote",
+        "createdAt",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "A guest reservation linked to a specific room with folio food charges.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Za-z0-9\\-]+$"
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "guestContact": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "checkInDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "checkOutDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "nights": {
+          "type": "integer"
+        },
+        "guestCount": {
+          "type": "integer"
+        },
+        "ratePerNight": {
+          "type": "number"
+        },
+        "roomTotal": {
+          "type": "number"
+        },
+        "foodTotal": {
+          "type": "number"
+        },
+        "seniorPwdDiscount": {
+          "type": "boolean"
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "active", "checked_out", "cancelled"]
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "roomNumber",
+        "guestName",
+        "guestContact",
+        "checkInDate",
+        "checkOutDate",
+        "nights",
+        "guestCount",
+        "ratePerNight",
+        "roomTotal",
+        "foodTotal",
+        "notes",
+        "status",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FoodItem": {
+      "title": "FoodItem",
+      "description": "Food or beverage item stocked for sale inside the establishment.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Snacks", "Drinks"]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[A-Za-z0-9\\-_]+$"
+        },
+        "price": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "integer"
+        },
+        "lowStockThreshold": {
+          "type": "integer"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "pattern": "^$|^/src/assets/images/[A-Za-z0-9_\\-]+\\.(jpg|jpeg|png|webp)$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "unit",
+        "sku",
+        "price",
+        "stock",
+        "lowStockThreshold",
+        "imageUrl",
+        "createdAt",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "FoodOrder": {
+      "title": "FoodOrder",
+      "description": "Immutable record of a food sale billed to a booked room folio or counter walk-in.",
+      "type": "object",
+      "properties": {
+        "foodItemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "foodItemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "chargeType": {
+          "type": "string",
+          "enum": ["room", "counter"]
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "roomNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16,
+          "pattern": "^[A-Za-z0-9\\-]*$"
+        },
+        "bookingId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "foodItemId",
+        "foodItemName",
+        "quantity",
+        "unitPrice",
+        "totalAmount",
+        "chargeType",
+        "roomId",
+        "roomNumber",
+        "bookingId",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "BootstrapMeta": {
+      "title": "BootstrapMeta",
+      "description": "Sentinel document recording one-time sample setup initialization.",
+      "type": "object",
+      "properties": {
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seededBy", "seededAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable login and CRM edit history entry visible only to Head Admin.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["head_admin", "staff"]
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["login", "logout", "create", "update", "delete", "status_change", "discount", "sale", "sync", "setup"]
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["auth", "room", "booking", "foodItem", "foodOrder", "sheets", "duty", "system"]
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "entityLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actorUid",
+        "actorEmail",
+        "actorName",
+        "actorRole",
+        "eventType",
+        "entityType",
+        "entityId",
+        "entityLabel",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "SheetsSyncConfig": {
+      "title": "SheetsSyncConfig",
+      "description": "Linked Google Sheets backup spreadsheet metadata managed by Head Admin.",
+      "type": "object",
+      "properties": {
+        "spreadsheetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "spreadsheetUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "autoSync": {
+          "type": "boolean"
+        },
+        "lastSyncedBy": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "lastSyncSummary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "pendingSync": {
+          "type": "boolean"
+        },
+        "pendingSyncNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "pendingSyncAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": [
+        "spreadsheetId",
+        "spreadsheetTitle",
+        "spreadsheetUrl",
+        "autoSync",
+        "lastSyncedBy",
+        "lastSyncSummary",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "DutyShift": {
+      "title": "DutyShift",
+      "description": "Daily staff duty roster tracking 12-hour front desk daytime/nighttime shifts and a single utility staff member.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "dayFrontDeskName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "dayFrontDeskHours": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "dayFrontDeskStatus": {
+          "type": "string",
+          "enum": ["scheduled", "on_duty", "completed", "absent", "off"]
+        },
+        "dayFrontDeskNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "nightFrontDeskName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "nightFrontDeskHours": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "nightFrontDeskStatus": {
+          "type": "string",
+          "enum": ["scheduled", "on_duty", "completed", "absent", "off"]
+        },
+        "nightFrontDeskNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "utilityName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "utilityStatus": {
+          "type": "string",
+          "enum": ["scheduled", "on_duty", "completed", "absent", "off"]
+        },
+        "utilityNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "date",
+        "dayFrontDeskName",
+        "dayFrontDeskHours",
+        "dayFrontDeskStatus",
+        "dayFrontDeskNote",
+        "nightFrontDeskName",
+        "nightFrontDeskHours",
+        "nightFrontDeskStatus",
+        "nightFrontDeskNote",
+        "utilityName",
+        "utilityStatus",
+        "utilityNote",
+        "createdAt",
+        "updatedAt",
+        "updatedBy",
+        "updatedByName"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin and staff UID lookup registry."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Bookable establishment rooms with status (available, booked, maintenance)."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Guest reservations and active stay folios (admin-only PII)."
+    },
+    "/foodItems/{itemId}": {
+      "schema": { "$ref": "#/entities/FoodItem" },
+      "description": "In-house food and beverage inventory stocked for sale."
+    },
+    "/foodOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/FoodOrder" },
+      "description": "Immutable food sale records linked to counter sales or room bookings."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/BootstrapMeta" },
+      "description": "One-time bootstrap sentinel doc."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only login and CRM edit history readable only by Head Admin."
+    },
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/SheetsSyncConfig" },
+      "description": "Establishment integration settings including linked Google Sheets backup target."
+    },
+    "/dutyShifts/{dutyId}": {
+      "schema": { "$ref": "#/entities/DutyShift" },
+      "description": "Daily staff duty assignments for 12-hour front desk daytime/nighttime shifts and single utility staff."
+    }
+  }
+}
